@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>window.CAN_PRINT=true</script>
+<title>まちがいさがし</title>
+<meta name="claude:search" content="絵文字をならべた左右2まいの絵を見くらべる間違い探しゲーム。学年に合わせた3つのレベル、10このテーマ、タイムとヒントつき。小学生向け。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap">
+<style>
+/* 上に設定、中央に2まいの盤面(せまい画面は縦ならび) */
+:root{
+  --bg:#eef6f1; --card:#fff; --fg:#1d3b33; --sub:#56746a; --line:#bcd8cc;
+  --accent:#0f7a63; --on-accent:#fff; --ring:#e0393e; --hint:#ffd84d;
+  --font:"UD デジタル 教科書体 NK-R","UD Digi Kyokasho NK-R","UDDigiKyokashoNK-R","Klee One","Hiragino Maru Gothic ProN",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10221d; --card:#19322b; --fg:#e8f4ee; --sub:#a3c2b6; --line:#35594d;
+  --accent:#55c7a8; --on-accent:#082019; --ring:#ff6a6e; --hint:#8a7200; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10221d; --card:#19322b; --fg:#e8f4ee; --sub:#a3c2b6; --line:#35594d;
+  --accent:#55c7a8; --on-accent:#082019; --ring:#ff6a6e; --hint:#8a7200; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-weight:600}
+.wrap{max-width:960px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{margin:0;text-align:center;font-size:clamp(1.8rem,6vw,2.6rem);color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+button,select{font:inherit;color:var(--fg);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.main,button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+.status{font-size:1.15rem;gap:20px;font-variant-numeric:tabular-nums}
+#msg{min-height:1.6em;margin:0;text-align:center;font-size:1.2rem}
+.stage{position:relative}
+.boards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:640px){.boards{grid-template-columns:1fr;max-width:420px;margin:0 auto}}
+.board{display:grid;gap:4px;padding:8px;background:var(--card);border:3px solid var(--line);border-radius:14px;container-type:inline-size;min-width:0}
+.cell{position:relative;aspect-ratio:1;min-width:0;padding:0;border:0;border-radius:8px;background:transparent;display:grid;place-items:center;line-height:1;overflow:hidden;touch-action:manipulation}
+.pic{display:inline-block;font-size:calc(62cqw / var(--n));font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-weight:400}
+.cell.found::after{content:"";position:absolute;inset:4%;border:4px solid var(--ring);border-radius:50%}
+.cell.missed::after{content:"";position:absolute;inset:4%;border:4px dashed var(--ring);border-radius:50%}
+.cell.wrong::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;font-size:calc(70cqw / var(--n));color:var(--sub)}
+.cell.hint{background:var(--hint)}
+.cover{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);border-radius:14px;z-index:2}
+.cover button{font-size:1.8rem;padding:16px 44px}
+.note{color:var(--sub);font-size:.95rem;text-align:center;margin:0}
+#printArea{display:none}
+@media print{
+  @page{size:A4 portrait;margin:10mm}
+  :root,body{background:#fff!important;color:#000!important;padding:0!important}
+  .wrap{display:none!important}
+  #printArea{display:flex;flex-direction:column;align-items:center;gap:5mm;
+    --card:#fff;--line:#555;--ring:#d00;--sub:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea h2{margin:0;font-size:18pt}
+  #printArea p{margin:0;font-size:12pt}
+  #printArea .board{width:115mm;box-sizing:border-box;break-inside:avoid}
+}
+</style>
+
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>まちがいさがし</h1>
+  <div class="row" id="levels" role="group" aria-label="レベル"></div>
+  <div class="row">
+    <label for="theme">テーマ</label>
+    <select id="theme"></select>
+    <button id="next">あたらしい問題</button>
+  </div>
+  <div class="row status">
+    <span id="left"></span><span id="time"></span><span id="miss"></span>
+  </div>
+  <p id="msg" aria-live="polite"></p>
+  <div class="stage">
+    <div class="boards"><div class="board" id="a"></div><div class="board" id="b"></div></div>
+    <div class="cover" id="cover"><button class="main" id="start">スタート</button></div>
+  </div>
+  <div class="row">
+    <button id="hint">ヒント</button>
+    <button id="answer">こたえを見る</button>
+  </div>
+  <div class="row" id="printButtons" hidden>
+    <button data-print="q">問題を印刷</button>
+    <button data-print="a">こたえを印刷</button>
+  </div>
+  <p class="note">2まいの絵をくらべて、ちがうところをタップしよう。</p>
+</main>
+<div id="printArea"></div>
+
+<script>
+const LEVELS=[
+  {name:"1・2年",n:4,d:3},
+  {name:"3・4年",n:5,d:5},
+  {name:"5・6年",n:6,d:7}
+];
+// 各テーマは「にている絵」のペア。side は向き・かたむきの違いがわかる絵。
+const THEMES=[
+  {name:"どうぶつ",pairs:["🐶🐺","🐱🐯","🐰🐹","🐻🐨","🐵🐒","🐷🐗"],side:"🐒🐗🐘🐄🐎🐕"},
+  {name:"たべもの",pairs:["🍙🍘","🍰🎂","🍔🥪","🍜🍲","🍞🥖","🍩🍪"],side:"🍰🥖🍜🍗🍤🌭"},
+  {name:"くだもの・やさい",pairs:["🍎🍅","🍊🍑","🍋🍌","🍇🍒","🍉🍈","🥕🌽"],side:"🍌🥕🌽🍒🍆🌶️"},
+  {name:"のりもの",pairs:["🚗🚙","🚌🚎","🚓🚑","🚚🚛","🚃🚋","🚀🛸"],side:"🚚🚛🚲🚜🚀🏍️"},
+  {name:"うみの生きもの",pairs:["🐟🐠","🐳🐋","🐙🦑","🦀🦞","🐬🦈","🐚🐌"],side:"🐟🐠🐳🐋🐬🦈"},
+  {name:"虫としぜん",pairs:["🐝🐞","🐛🐜","🌷🌹","🌻🌼","🌲🌳","🍁🍂"],side:"🐝🐛🐜🌷🍂🦗"},
+  {name:"ぶんぼうぐ",pairs:["📕📗","📘📙","✏️🖊️","📏📐","📌📍","📁📂"],side:"✏️🖊️📏📐📌🖌️"},
+  {name:"スポーツ",pairs:["⚽🏐","⚾🥎","🎾🏀","🏓🏸","🥇🥈","⛸️🛼"],side:"🏓🏸⛸️🎿🏒🏹"},
+  {name:"空と天気",pairs:["🌞🌝","🌕🌖","⛅🌥️","🌧️🌨️","⭐🌟","☂️☔"],side:"☂️☔🌙☄️🚀🪁"},
+  {name:"がっきとおもちゃ",pairs:["🎸🎻","🎺🎷","🥁🪘","🎹🎼","🎲🎯","🎈🏮"],side:"🎸🎻🎺🎷🪁🎈"}
+];
+const $=id=>document.getElementById(id);
+const seg=new Intl.Segmenter();
+const split=s=>[...seg.segment(s)].map(x=>x.segment);
+const rand=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rand(a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function makePuzzle(level,theme){
+  const {n,d}=LEVELS[level];
+  const pairs=theme.pairs.map(split), side=split(theme.side), all=pairs.flat();
+  const partner=e=>{const p=pairs.find(p=>p.includes(e));return p&&p.find(x=>x!==e)};
+  const A=Array.from({length:n*n},()=>({e:pick(all),t:""}));
+  const diffs=shuffle([...A.keys()]).slice(0,d);
+  // 5・6年は「向き・かたむき・大きさ・にた絵」をまぜる
+  const kinds=shuffle(["flip","flip","tilt","tilt","small","similar","similar"]);
+  diffs.forEach((i,k)=>{
+    const kind=level===2?kinds[k]:"";
+    if(kind==="flip"||kind==="tilt") A[i].e=pick(side);
+    if(kind==="similar"&&!partner(A[i].e)) A[i].e=pick(all);
+  });
+  const B=A.map(c=>({...c}));
+  diffs.forEach((i,k)=>{
+    const e=A[i].e;
+    if(level===0){const p=partner(e);B[i].e=pick(all.filter(x=>x!==e&&x!==p));}
+    else if(level===1) B[i].e=partner(e);
+    else if(kinds[k]==="flip") B[i].t="scaleX(-1)";
+    else if(kinds[k]==="tilt") B[i].t="rotate(90deg)";
+    else if(kinds[k]==="small") B[i].t="scale(.65)";
+    else B[i].e=partner(e);
+  });
+  return {n,A,B,diffs,level,theme};
+}
+
+let level=0,P,found,timer=null,startAt=0,sec=0,misses=0,hints=0,over=false;
+
+function board(el,cells,clickable){
+  el.style.setProperty("--n",P.n);
+  el.style.gridTemplateColumns=`repeat(${P.n},minmax(0,1fr))`;
+  el.replaceChildren(...cells.map((c,i)=>{
+    const b=document.createElement(clickable?"button":"div");
+    b.className="cell";
+    const s=document.createElement("span");
+    s.className="pic";s.textContent=c.e;s.style.transform=c.t;
+    b.append(s);
+    if(clickable){
+      b.setAttribute("aria-label",`${Math.floor(i/P.n)+1}だん ${i%P.n+1}ばんめ`);
+      b.onclick=()=>tap(i);
+    }
+    return b;
+  }));
+}
+const both=i=>[$("a").children[i],$("b").children[i]];
+function status(){
+  $("left").textContent=`のこり ${P.diffs.length-found.size}こ`;
+  $("time").textContent=`タイム ${sec}びょう`;
+  $("miss").textContent=`おてつき ${misses}回`;
+}
+function stop(){clearInterval(timer);timer=null}
+function newPuzzle(){
+  stop();
+  const v=$("theme").value;
+  P=makePuzzle(level,v==="r"?pick(THEMES):THEMES[v]);
+  found=new Set();sec=0;misses=0;hints=0;over=false;
+  board($("a"),P.A,true);board($("b"),P.B,true);
+  $("cover").hidden=false;
+  $("hint").disabled=$("answer").disabled=true;
+  $("msg").textContent=`ちがいは ${P.diffs.length}こ あるよ`;
+  status();
+}
+function finish(text){
+  stop();over=true;$("msg").textContent=text;
+  $("hint").disabled=$("answer").disabled=true;
+}
+function tap(i){
+  if(over||found.has(i))return;
+  if(P.diffs.includes(i)){
+    found.add(i);
+    both(i).forEach(c=>{c.classList.remove("hint");c.classList.add("found")});
+    $("msg").textContent="見つけた！";
+    if(found.size===P.diffs.length)
+      finish(`ぜんぶ見つけた！ ${sec}びょう（おてつき ${misses}回・ヒント ${hints}回）`);
+  }else{
+    misses++;$("msg").textContent="そこは同じだよ";
+    both(i).forEach(c=>{c.classList.add("wrong");setTimeout(()=>c.classList.remove("wrong"),700)});
+  }
+  status();
+}
+$("start").onclick=()=>{
+  $("cover").hidden=true;$("hint").disabled=$("answer").disabled=false;
+  startAt=Date.now();
+  timer=setInterval(()=>{sec=Math.floor((Date.now()-startAt)/1000);status()},250);
+};
+$("hint").onclick=()=>{
+  const rest=P.diffs.filter(i=>!found.has(i));
+  if(!rest.length)return;
+  hints++;
+  const cells=both(pick(rest));
+  cells.forEach(c=>c.classList.add("hint"));
+  setTimeout(()=>cells.forEach(c=>c.classList.remove("hint")),1500);
+};
+$("answer").onclick=()=>{
+  P.diffs.filter(i=>!found.has(i)).forEach(i=>both(i).forEach(c=>c.classList.add("missed")));
+  finish("点線の丸が、のこりのこたえだよ");
+};
+LEVELS.forEach((l,i)=>{
+  const b=document.createElement("button");
+  b.textContent=`${l.name}（${l.d}こ）`;
+  b.setAttribute("aria-pressed",i===0);
+  b.onclick=()=>{level=i;[...$("levels").children].forEach((x,j)=>x.setAttribute("aria-pressed",i===j));newPuzzle()};
+  $("levels").append(b);
+});
+[["r","おまかせ"],...THEMES.map((t,i)=>[i,t.name])].forEach(([v,n])=>$("theme").add(new Option(n,v)));
+$("theme").onchange=$("next").onclick=newPuzzle;
+
+function buildPrint(answer){
+  const area=$("printArea");
+  const h=document.createElement("h2");
+  h.textContent=`まちがいさがし ${LEVELS[P.level].name}（${P.theme.name}）${answer?"こたえ":""}`;
+  const p=document.createElement("p");
+  p.textContent=answer?"丸のところが、ちがっています。":`ちがうところが ${P.diffs.length}こ あります。下の絵に丸をつけよう。　名前（　　　　　　　　）`;
+  const a=document.createElement("div"),b=document.createElement("div");
+  a.className=b.className="board";
+  board(a,P.A,false);board(b,P.B,false);
+  if(answer)P.diffs.forEach(i=>b.children[i].classList.add("found"));
+  area.replaceChildren(h,p,a,b);
+}
+if(window.CAN_PRINT){
+  $("printButtons").hidden=false;
+  document.querySelectorAll("[data-print]").forEach(btn=>btn.onclick=()=>{buildPrint(btn.dataset.print==="a");window.print()});
+}
+newPuzzle();
+</script>
+</body>
+</html>
