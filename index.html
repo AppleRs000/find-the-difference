@@ -46,13 +46,14 @@ button:disabled{opacity:.45;cursor:default}
 #printArea{display:none}
 @media print{
   @page{size:A4 portrait;margin:10mm}
-  :root,body{background:#fff!important;color:#000!important;padding:0!important}
+  html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;height:auto!important}
   .wrap{display:none!important}
-  #printArea{display:flex;flex-direction:column;align-items:center;gap:5mm;
+  #printArea{display:flex;flex-direction:column;align-items:center;gap:4mm;
+    max-height:250mm;overflow:hidden;break-after:avoid;page-break-after:avoid;break-inside:avoid;
     --card:#fff;--line:#555;--ring:#d00;--sub:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #printArea h2{margin:0;font-size:18pt}
-  #printArea p{margin:0;font-size:12pt}
-  #printArea .board{width:115mm;box-sizing:border-box;break-inside:avoid}
+  #printArea h2{margin:0;font-size:16pt}
+  #printArea p{margin:0;font-size:11pt}
+  #printArea .board{width:100mm;box-sizing:border-box;break-inside:avoid;flex:none}
 }
 </style>
 
